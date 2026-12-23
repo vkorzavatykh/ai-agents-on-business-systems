@@ -9,9 +9,9 @@
 
 ## Status
 
-**Started on 2026-12-23. No check is implemented yet.** So far the repository holds the toolchain: pinned
+**Started on 2026-12-23. No check is implemented yet.** So far the repository holds the toolchain (pinned
 versions of Node.js, pnpm and TypeScript, the test runner, and CI on every push to `main` and on every
-pull request.
+pull request) and the [CRM simulator](#the-crm-simulator) that the workflow checks will write to.
 
 Everything under [Planned Checks](#planned-checks) is an expectation, not a measured result. As each check
 is run, its result goes into `docs/results.md` with the versions, the date, what was expected, what was
@@ -59,14 +59,32 @@ In place:
 - pnpm through Corepack, with every version pinned: Node.js in `.nvmrc`, pnpm in `package.json`,
   dependencies as exact versions with a lockfile, GitHub Actions by commit SHA.
 - GitHub Actions for CI.
+- A small CRM write simulator as the receiving system, built on `node:http`.
 
 Planned, as the checks are written:
 
-- LangGraph for the workflow checks, with a small CRM write simulator as the receiving system.
+- LangGraph for the workflow checks.
 - PGlite, PostgreSQL running in-process, for the date and isolation checks.
 
 The data is synthetic and the model's responses are simulated, so running the checks needs no API key, no
 paid service and no cloud account.
+
+## The CRM Simulator
+
+The workflow checks write to a stand-in for a CRM, in [checks/crm-simulator](checks/crm-simulator). It is
+a small HTTP server that a test starts on a local port.
+
+- A worker stores a change with `POST /changes`; here a change is a new discount for a customer. The
+  simulator numbers the changes in the order it applies them and answers with the stored change.
+- It counts the write requests it received and the changes it applied separately.
+- On demand it loses a response: it stores the change and then closes the connection without answering,
+  so the caller cannot tell whether the write happened.
+- What it stored does not depend on the worker. In one of its tests a worker process sends a change, gets
+  no answer and dies; a second process sends the same change; the simulator then holds both.
+
+The simulator applies every valid request it receives, so for now the two counts differ only when a
+request is invalid. Recognising a repeated request by its operation key is the subject of check C1 and is
+not implemented yet.
 
 ## Limitations
 
@@ -77,6 +95,9 @@ Known before any check is written:
 - **No server PostgreSQL.** The database checks run in PGlite. Their results are not carried over to a
   server configuration that was not tested.
 - **No concurrent users.** Each check runs one scenario at a time.
+- **The simulator keeps its state in memory.** The state survives a restart of the worker, not a restart
+  of the simulator. A lost response is a local connection closed after the change is stored; there is no
+  real network between the worker and the simulator.
 
 ## Running It
 
@@ -89,8 +110,8 @@ pnpm install
 pnpm verify            # what CI runs: format, typecheck, then the checks
 ```
 
-`pnpm test` runs the checks alone. For now there is one, and it only confirms that the runtime is the
-pinned Node.js version, so that a recorded result can't come from a different one.
+`pnpm test` runs the tests alone. For now they cover the CRM simulator and confirm that the runtime is
+the pinned Node.js version, so that a recorded result can't come from a different one.
 
 ## Working on This Repository
 
