@@ -20,7 +20,8 @@ Rules for anyone changing this repository, including AI coding agents.
   namespaces or parameter properties) and write relative imports with the `.ts` extension. `tsc` only
   checks.
 - **Tests** use the Node.js test runner (`node:test`) and `node:assert/strict`, in `*.test.ts` files
-  under `checks/`. Await every assertion that returns a promise.
+  under `checks/`. Await every assertion that returns a promise. A test that backs a check carries the
+  check's ID in its name (`C1 …`).
 - Documentation changes with the code: when a command or a behaviour changes, update the README in the
   same commit.
 

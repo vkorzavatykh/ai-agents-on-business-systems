@@ -1,9 +1,7 @@
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { once } from 'node:events';
 import { test, type TestContext } from 'node:test';
-import { fileURLToPath } from 'node:url';
 
+import { runScript } from '../support/run-script.ts';
 import { startCrmSimulator, type Change, type CrmSimulator } from './crm-simulator.ts';
 
 const change: Change = { customerId: 'customer-1', discountPercent: 15 };
@@ -23,14 +21,12 @@ function send(crm: CrmSimulator, body: string, path = '/changes'): Promise<Respo
 }
 
 /** Runs send-change.ts as a separate process, as a worker would run, and returns its exit code. */
-async function runWorker(crm: CrmSimulator): Promise<unknown> {
-  const script = fileURLToPath(new URL('./send-change.ts', import.meta.url));
-  const worker = spawn(process.execPath, [script, crm.url, JSON.stringify(change)], {
-    stdio: 'ignore',
-    timeout: 10_000,
-  });
-  const [exitCode] = await once(worker, 'exit');
-  return exitCode;
+async function runWorker(crm: CrmSimulator): Promise<number | null> {
+  const worker = await runScript(new URL('./send-change.ts', import.meta.url), [
+    crm.url,
+    JSON.stringify(change),
+  ]);
+  return worker.exitCode;
 }
 
 test('a change is applied, and the caller gets the stored change back', async (t) => {

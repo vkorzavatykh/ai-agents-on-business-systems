@@ -3,3 +3,8 @@ savePrefix: ''
 
 # Packages published less than a day ago are not resolved. This is pnpm's default, kept explicit.
 minimumReleaseAge: 1440
+
+# No dependency runs an install script, except this one: better-sqlite3, the native SQLite module under
+# LangGraph's SQLite checkpointer, downloads its prebuilt binary or compiles it.
+allowBuilds:
+  better-sqlite3: true

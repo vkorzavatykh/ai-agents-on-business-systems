@@ -9,13 +9,14 @@
 
 ## Status
 
-**Started on 2026-12-23. No check is implemented yet.** So far the repository holds the toolchain (pinned
-versions of Node.js, pnpm and TypeScript, the test runner, and CI on every push to `main` and on every
-pull request) and the [CRM simulator](#the-crm-simulator) that the workflow checks will write to.
+**Started on 2026-12-23. The first half of check C1 is implemented.** After a lost response, a new
+LangGraph worker resumes the workflow from its saved state and writes again, and the
+[CRM simulator](#the-crm-simulator) ends up with the change stored twice. The other half of C1, the same
+run with an operation key, comes next. C2, C6 and C7 are planned.
 
-Everything under [Planned Checks](#planned-checks) is an expectation, not a measured result. As each check
-is run, its result goes into `docs/results.md` with the versions, the date, what was expected, what was
-observed and the limits of the check.
+Whatever the table under [Checks](#checks) marks as planned is an expectation, not a measured result.
+What has been observed is in [docs/results.md](docs/results.md), with the versions, the date, what was
+expected, what was observed and the limits of the check.
 
 ## Overview
 
@@ -31,16 +32,16 @@ integration meets:
 None of these depends on how good the model is. Each check in this repository sets up one of these
 situations with synthetic data and a simulated model, and asserts what ends up in the receiving system.
 
-## Planned Checks
+## Checks
 
 The first release covers four checks.
 
-| ID | Question | Expected observation |
-|----|----------|----------------------|
-| C1 | The write was applied and the response was lost. What does a retry do? | Without protection: two attempts, two records. With an operation key that the receiver remembers: two attempts, one record. |
-| C2 | What exactly did the manager approve? | One external write when the approved version is still current and the approver still has the right. No write after a rejection, after the source changed before or after the approval, or after the right was revoked. |
-| C6 | Which discount applied on 15 December? | Two answers for the same effective date: 10% as known on 16 December, and 15% once a correction recorded on 20 December is taken into account. Each answer keeps its source. |
-| C7 | What does a query see without an organisation? | Under a restricted database role, each organisation reads only its own rows. With no organisation set, and when another organisation's row is requested directly, the result is empty. |
+| ID | Question | Expected observation | Status |
+|----|----------|----------------------|--------|
+| C1 | The write was applied and the response was lost. What does a retry do? | Without protection: two attempts, two records. With an operation key that the receiver remembers: two attempts, one record. | Without protection: [observed](docs/results.md). With a key: planned. |
+| C2 | What exactly did the manager approve? | One external write when the approved version is still current and the approver still has the right. No write after a rejection, after the source changed before or after the approval, or after the right was revoked. | Planned |
+| C6 | Which discount applied on 15 December? | Two answers for the same effective date: 10% as known on 16 December, and 15% once a correction recorded on 20 December is taken into account. Each answer keeps its source. | Planned |
+| C7 | What does a query see without an organisation? | Under a restricted database role, each organisation reads only its own rows. With no organisation set, and when another organisation's row is requested directly, the result is empty. | Planned |
 
 C1 is not a comparison of workflow engines. Resuming a workflow from its saved state does not by itself
 show that the write was applied once, so the check counts the records in the receiving system and uses
@@ -60,10 +61,11 @@ In place:
   dependencies as exact versions with a lockfile, GitHub Actions by commit SHA.
 - GitHub Actions for CI.
 - A small CRM write simulator as the receiving system, built on `node:http`.
+- LangGraph for the workflow checks, with its checkpoints in a SQLite file, so that a run survives the
+  death of the worker process.
 
 Planned, as the checks are written:
 
-- LangGraph for the workflow checks.
 - PGlite, PostgreSQL running in-process, for the date and isolation checks.
 
 The data is synthetic and the model's responses are simulated, so running the checks needs no API key, no
@@ -95,6 +97,8 @@ Known before any check is written:
 - **No server PostgreSQL.** The database checks run in PGlite. Their results are not carried over to a
   server configuration that was not tested.
 - **No concurrent users.** Each check runs one scenario at a time.
+- **Each recorded result has its own limits.** They are listed with the result in
+  [docs/results.md](docs/results.md).
 - **The simulator keeps its state in memory.** The state survives a restart of the worker, not a restart
   of the simulator. A lost response is a local connection closed after the change is stored; there is no
   real network between the worker and the simulator.
@@ -110,8 +114,11 @@ pnpm install
 pnpm verify            # what CI runs: format, typecheck, then the checks
 ```
 
-`pnpm test` runs the tests alone. For now they cover the CRM simulator and confirm that the runtime is
-the pinned Node.js version, so that a recorded result can't come from a different one.
+`pnpm install` also sets up better-sqlite3, the native SQLite module behind the checkpoints: it downloads
+a prebuilt binary, or compiles one when there is none for the platform.
+
+`pnpm test` runs the tests alone: the checks, the CRM simulator's own tests, and a test that the runtime
+is the pinned Node.js version, so that a recorded result can't come from a different one.
 
 ## Working on This Repository
 
