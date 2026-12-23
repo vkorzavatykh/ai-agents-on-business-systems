@@ -102,6 +102,7 @@ pre-commit install
 ```
 
 They run [gitleaks](https://github.com/gitleaks/gitleaks) and a few file hygiene checks on every commit.
+The rules for changes are in [AGENTS.md](AGENTS.md).
 
 ## About the Author
 
