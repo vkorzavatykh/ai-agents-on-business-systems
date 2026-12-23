@@ -4,10 +4,14 @@
 > business system: facts with dates, an approval bound to a version, and a retry that does not duplicate
 > the write. It is not client work and not a commercial product. See [Disclaimer](#disclaimer).
 
+[![CI](https://github.com/vkorzavatykh/ai-agents-on-business-systems/actions/workflows/ci.yml/badge.svg)](https://github.com/vkorzavatykh/ai-agents-on-business-systems/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 ## Status
 
-**Started on 2026-12-23. No check is implemented yet.** So far the repository holds the licence, the
-ignore rules and the secret-scanning hook.
+**Started on 2026-12-23. No check is implemented yet.** So far the repository holds the toolchain: pinned
+versions of Node.js, pnpm and TypeScript, the test runner, and CI on every push to `main` and on every
+pull request.
 
 Everything under [Planned Checks](#planned-checks) is an expectation, not a measured result. As each check
 is run, its result goes into `docs/results.md` with the versions, the date, what was expected, what was
@@ -45,12 +49,21 @@ one operation key for every attempt of the same logical operation.
 The IDs have gaps because they follow a longer list. Checks C3–C5 and C8 (pause and resume, other
 workflow engines, vector search with an organisation filter) may follow after the first release.
 
-## Planned Stack
+## Stack
 
-- TypeScript on Node.js.
+In place:
+
+- TypeScript 7 on Node.js 24. Node.js runs the `.ts` files directly and strips the types, so there is no
+  build step, and `tsc` only checks.
+- The Node.js test runner and `node:assert`, so the checks need no test framework.
+- pnpm through Corepack, with every version pinned: Node.js in `.nvmrc`, pnpm in `package.json`,
+  dependencies as exact versions with a lockfile, GitHub Actions by commit SHA.
+- GitHub Actions for CI.
+
+Planned, as the checks are written:
+
 - LangGraph for the workflow checks, with a small CRM write simulator as the receiving system.
 - PGlite, PostgreSQL running in-process, for the date and isolation checks.
-- GitHub Actions for CI on every push.
 
 The data is synthetic and the model's responses are simulated, so running the checks needs no API key, no
 paid service and no cloud account.
@@ -64,6 +77,20 @@ Known before any check is written:
 - **No server PostgreSQL.** The database checks run in PGlite. Their results are not carried over to a
   server configuration that was not tested.
 - **No concurrent users.** Each check runs one scenario at a time.
+
+## Running It
+
+Node.js comes from `.nvmrc` and pnpm from `package.json`, through Corepack:
+
+```bash
+nvm use                # the Node.js version in .nvmrc
+corepack enable pnpm   # the pnpm version in package.json
+pnpm install
+pnpm verify            # what CI runs: format, typecheck, then the checks
+```
+
+`pnpm test` runs the checks alone. For now there is one, and it only confirms that the runtime is the
+pinned Node.js version, so that a recorded result can't come from a different one.
 
 ## Working on This Repository
 

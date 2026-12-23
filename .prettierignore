@@ -1,0 +1,6 @@
+# Hand-formatted documentation: aligned tables and manual line wrapping.
+*.md
+
+# Written by tools: pnpm, and `pre-commit autoupdate --freeze`.
+pnpm-lock.yaml
+.pre-commit-config.yaml
