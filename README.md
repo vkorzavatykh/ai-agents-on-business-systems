@@ -1,0 +1,92 @@
+# AI Agents on Business Systems
+
+> **Personal proof of concept.** Reproducible checks for AI agents that read from and write to an existing
+> business system: facts with dates, an approval bound to a version, and a retry that does not duplicate
+> the write. It is not client work and not a commercial product. See [Disclaimer](#disclaimer).
+
+## Status
+
+**Started on 2026-12-23. No check is implemented yet.** So far the repository holds the licence, the
+ignore rules and the secret-scanning hook.
+
+Everything under [Planned Checks](#planned-checks) is an expectation, not a measured result. As each check
+is run, its result goes into `docs/results.md` with the versions, the date, what was expected, what was
+observed and the limits of the check.
+
+## Overview
+
+An agent that drafts text for a person to read is easy to put next to a CRM or an ERP. An agent that
+writes to it changes the records the business invoices and reports from, and it meets the problems every
+integration meets:
+
+- the write was applied, the response was lost, and the workflow tries again;
+- a manager approved a change, and the record changed before the write was sent;
+- a fact was corrected later with an earlier effective date, so one date now has two honest answers;
+- a query ran without an organisation selected.
+
+None of these depends on how good the model is. Each check in this repository sets up one of these
+situations with synthetic data and a simulated model, and asserts what ends up in the receiving system.
+
+## Planned Checks
+
+The first release covers four checks.
+
+| ID | Question | Expected observation |
+|----|----------|----------------------|
+| C1 | The write was applied and the response was lost. What does a retry do? | Without protection: two attempts, two records. With an operation key that the receiver remembers: two attempts, one record. |
+| C2 | What exactly did the manager approve? | One external write when the approved version is still current and the approver still has the right. No write after a rejection, after the source changed before or after the approval, or after the right was revoked. |
+| C6 | Which discount applied on 15 December? | Two answers for the same effective date: 10% as known on 16 December, and 15% once a correction recorded on 20 December is taken into account. Each answer keeps its source. |
+| C7 | What does a query see without an organisation? | Under a restricted database role, each organisation reads only its own rows. With no organisation set, and when another organisation's row is requested directly, the result is empty. |
+
+C1 is not a comparison of workflow engines. Resuming a workflow from its saved state does not by itself
+show that the write was applied once, so the check counts the records in the receiving system and uses
+one operation key for every attempt of the same logical operation.
+
+The IDs have gaps because they follow a longer list. Checks C3–C5 and C8 (pause and resume, other
+workflow engines, vector search with an organisation filter) may follow after the first release.
+
+## Planned Stack
+
+- TypeScript on Node.js.
+- LangGraph for the workflow checks, with a small CRM write simulator as the receiving system.
+- PGlite, PostgreSQL running in-process, for the date and isolation checks.
+- GitHub Actions for CI on every push.
+
+The data is synthetic and the model's responses are simulated, so running the checks needs no API key, no
+paid service and no cloud account.
+
+## Limitations
+
+Known before any check is written:
+
+- **Synthetic data, no real model.** The checks cover what happens around the model's output, not the
+  quality of that output.
+- **No server PostgreSQL.** The database checks run in PGlite. Their results are not carried over to a
+  server configuration that was not tested.
+- **No concurrent users.** Each check runs one scenario at a time.
+
+## Working on This Repository
+
+The whole history is public, so secrets are checked before they reach a commit. After cloning, install
+the hooks once:
+
+```bash
+pre-commit install
+```
+
+They run [gitleaks](https://github.com/gitleaks/gitleaks) and a few file hygiene checks on every commit.
+
+## About the Author
+
+By Volodymyr Korzavatykh, Senior Full-Stack Engineer at
+[Frontward Solutions](https://frontward-solutions.com), as a Frontward Solutions proof of concept.
+
+## Disclaimer
+
+This repository is a personal proof of concept, built to study what happens when an AI agent writes to an
+existing business system. It does not represent client work and it is not a commercial product. All data
+in it is synthetic, and the model's responses are simulated.
+
+## License
+
+[MIT](LICENSE)
